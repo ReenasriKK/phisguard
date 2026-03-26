@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>PhishGuard AI</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=DM+Sans:wght@400;500;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #07090f;
+      --surface:   #0e1118;
+      --surface2:  #161b26;
+      --border:    rgba(0,255,136,0.08);
+      --text:      #ddeee6;
+      --muted:     #5a7068;
+      --green:     #00ff88;
+      --yellow:    #fbbf24;
+      --red:       #ef4444;
+      --blue:      #60a5fa;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'DM Sans', sans-serif;
+    }
+
+    body {
+      width: 360px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px 11px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .logo { display: flex; align-items: center; gap: 9px; }
+    .logo-icon {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.2);
+      display: grid; place-items: center;
+    }
+    .logo-text { font-family: var(--mono); font-size: 13px; color: var(--green); letter-spacing: 0.05em; }
+    .logo-sub  { font-family: var(--mono); font-size: 8px; color: rgba(0,255,136,0.4); letter-spacing: 0.18em; margin-top: 1px; }
+    .status-pill {
+      display: flex; align-items: center; gap: 5px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 20px; padding: 4px 10px;
+      font-family: var(--mono); font-size: 10px; color: var(--muted);
+    }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); transition: all 0.4s; }
+    .status-pill.online .status-dot { background: var(--green); box-shadow: 0 0 6px var(--green); animation: glow 2s infinite; }
+    .status-pill.online .status-label { color: var(--green); }
+    .status-pill.offline .status-dot { background: var(--red); }
+    .status-pill.offline .status-label { color: var(--red); }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      flex: 1; padding: 10px 0; background: none; border: none; cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;
+      color: var(--muted); border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+    .tab.active { color: var(--green); border-bottom-color: var(--green); background: rgba(0,255,136,0.03); }
+    .tab:hover:not(.active) { color: var(--text); }
+
+    /* ── Tab content ── */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Scanner Tab ── */
+    .current-site {
+      padding: 14px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .site-label { font-family: var(--mono); font-size: 8px; color: var(--muted); letter-spacing: 0.18em; margin-bottom: 5px; }
+    .site-url {
+      font-family: var(--mono); font-size: 11px; color: rgba(200,220,210,0.7);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    /* ── Result Panel ── */
+    .result-panel {
+      padding: 18px 16px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .result-center { display: flex; align-items: center; gap: 18px; }
+
+    /* Ring */
+    .ring-wrap { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+    .ring-wrap svg { display: block; }
+    .ring-bg   { fill: none; stroke: var(--surface2); stroke-width: 7; }
+    .ring-fill { fill: none; stroke-width: 7; stroke-linecap: round;
+      transition: stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1), stroke 0.4s; }
+    .ring-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring-score { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1; }
+    .ring-label { font-family: var(--mono); font-size: 8px; color: var(--muted); letter-spacing: 0.1em; margin-top: 2px; }
+
+    /* Verdict */
+    .verdict { flex: 1; }
+    .verdict-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 6px; margin-bottom: 8px;
+      font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    }
+    .verdict-badge.safe       { background: rgba(0,255,136,0.08); color: var(--green); border: 1px solid rgba(0,255,136,0.2); }
+    .verdict-badge.suspicious { background: rgba(251,191,36,0.08); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+    .verdict-badge.phishing   { background: rgba(239,68,68,0.08); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+    .verdict-badge.scanning   { background: rgba(96,165,250,0.08); color: var(--blue); border: 1px solid rgba(96,165,250,0.2); }
+    .verdict-badge.error      { background: rgba(90,112,104,0.1); color: var(--muted); border: 1px solid var(--border); }
+
+    .verdict-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+    .verdict-sub   { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    /* Signals grid */
+    .signals { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; padding: 12px 16px; }
+    .sig {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 6px 7px; text-align: center; transition: border-color 0.3s;
+    }
+    .sig.ok     { border-color: rgba(0,255,136,0.25); background: rgba(0,255,136,0.04); }
+    .sig.warn   { border-color: rgba(251,191,36,0.25); background: rgba(251,191,36,0.04); }
+    .sig.danger { border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.04); }
+    .sig-icon   { font-size: 15px; line-height: 1; }
+    .sig-name   { font-family: var(--mono); font-size: 8px; color: var(--muted); margin: 3px 0 2px; letter-spacing: 0.05em; }
+    .sig-val    { font-family: var(--mono); font-size: 9px; font-weight: 700; color: var(--muted); }
+    .sig.ok .sig-val    { color: var(--green); }
+    .sig.warn .sig-val  { color: var(--yellow); }
+    .sig.danger .sig-val{ color: var(--red); }
+
+    /* Manual scan */
+    .manual-scan { padding: 12px 16px; border-top: 1px solid var(--border); }
+    .input-row {
+      display: flex; gap: 6px;
+      background: var(--surface); border: 1px solid rgba(0,255,136,0.15);
+      border-radius: 8px; padding: 4px 4px 4px 12px;
+    }
+    .url-input {
+      flex: 1; background: none; border: none; outline: none;
+      font-family: var(--mono); font-size: 11px; color: var(--text);
+      caret-color: var(--green);
+    }
+    .url-input::placeholder { color: rgba(90,112,104,0.5); }
+    .scan-btn {
+      background: var(--green); color: #07090f; border: none; border-radius: 6px;
+      padding: 7px 14px; cursor: pointer;
+      font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .scan-btn:hover { background: #00e07a; }
+    .scan-btn:disabled { background: rgba(0,255,136,0.15); color: rgba(0,255,136,0.3); cursor: not-allowed; }
+
+    /* ── History Tab ── */
+    .history-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .hist-title { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.15em; }
+    .clear-btn {
+      font-family: var(--mono); font-size: 9px; color: rgba(239,68,68,0.6);
+      background: none; border: 1px solid rgba(239,68,68,0.15); border-radius: 5px;
+      padding: 3px 10px; cursor: pointer; transition: all 0.2s;
+    }
+    .clear-btn:hover { color: var(--red); border-color: rgba(239,68,68,0.35); }
+
+    .history-list { max-height: 340px; overflow-y: auto; }
+    .hist-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 16px; border-bottom: 1px solid rgba(255,255,255,0.02);
+      transition: background 0.15s; cursor: default;
+    }
+    .hist-item:hover { background: rgba(0,255,136,0.02); }
+    .hist-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .hist-dot.safe       { background: var(--green); box-shadow: 0 0 5px var(--green); }
+    .hist-dot.suspicious { background: var(--yellow); box-shadow: 0 0 5px var(--yellow); }
+    .hist-dot.phishing   { background: var(--red); box-shadow: 0 0 5px var(--red); }
+    .hist-info { flex: 1; overflow: hidden; }
+    .hist-url  { font-family: var(--mono); font-size: 10px; color: rgba(200,220,210,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hist-meta { font-family: var(--mono); font-size: 8px; color: var(--muted); margin-top: 2px; }
+    .hist-score { font-family: var(--mono); font-size: 11px; font-weight: 700; flex-shrink: 0; }
+    .hist-score.safe       { color: var(--green); }
+    .hist-score.suspicious { color: var(--yellow); }
+    .hist-score.phishing   { color: var(--red); }
+
+    .empty-state {
+      padding: 40px 20px; text-align: center;
+      font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em;
+    }
+
+    /* ── Settings Tab ── */
+    .settings-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .setting-label { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.15em; margin-bottom: 10px; }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-name { font-size: 12px; color: var(--text); }
+    .setting-desc { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .toggle {
+      width: 38px; height: 20px; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 10px;
+      cursor: pointer; position: relative; transition: all 0.25s; flex-shrink: 0;
+    }
+    .toggle.on { background: rgba(0,255,136,0.2); border-color: rgba(0,255,136,0.4); }
+    .toggle::after {
+      content: ''; position: absolute; top: 2px; left: 2px;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--muted); transition: all 0.25s;
+    }
+    .toggle.on::after { left: 20px; background: var(--green); box-shadow: 0 0 5px var(--green); }
+
+    .api-row {
+      display: flex; gap: 6px; margin-top: 8px;
+      background: var(--surface); border: 1px solid rgba(0,255,136,0.12);
+      border-radius: 7px; padding: 4px 4px 4px 10px;
+    }
+    .api-input {
+      flex: 1; background: none; border: none; outline: none;
+      font-family: var(--mono); font-size: 10px; color: var(--text);
+      caret-color: var(--green);
+    }
+    .save-btn {
+      background: rgba(0,255,136,0.1); color: var(--green);
+      border: 1px solid rgba(0,255,136,0.2); border-radius: 5px;
+      padding: 5px 12px; cursor: pointer;
+      font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+      transition: all 0.15s;
+    }
+    .save-btn:hover { background: rgba(0,255,136,0.18); }
+
+    /* ── Footer ── */
+    .footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 16px; background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-family: var(--mono); font-size: 9px; color: var(--muted);
+    }
+    .footer a { color: rgba(0,255,136,0.5); text-decoration: none; }
+    .footer a:hover { color: var(--green); }
+
+    /* ── Animations ── */
+    @keyframes glow { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+    @keyframes spin  { to { transform: rotate(360deg); } }
+    @keyframes slideUp { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+
+    .scanning-ring .ring-fill {
+      animation: spin 1.6s linear infinite;
+      transform-origin: center;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,255,136,0.15); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7L12 2z"
+          fill="rgba(0,255,136,0.12)" stroke="#00ff88" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M9 12l2 2 4-4" stroke="#00ff88" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">PHISHGUARD</div>
+      <div class="logo-sub">AI DETECTION</div>
+    </div>
+  </div>
+  <div class="status-pill" id="apiStatus">
+    <span class="status-dot"></span>
+    <span class="status-label">CHECKING</span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" data-tab="scanner">SCANNER</button>
+  <button class="tab"        data-tab="history">HISTORY</button>
+  <button class="tab"        data-tab="settings">SETTINGS</button>
+</div>
+
+<!-- ═══════════════ SCANNER TAB ═══════════════ -->
+<div class="tab-content active" id="tab-scanner">
+
+  <!-- Current site URL -->
+  <div class="current-site">
+    <div class="site-label">CURRENT SITE</div>
+    <div class="site-url">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="rgba(0,255,136,0.4)" stroke-width="2">
+        <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke-linecap="round"/>
+      </svg>
+      <span id="currentUrl">Loading...</span>
+    </div>
+  </div>
+
+  <!-- Result panel -->
+  <div class="result-panel">
+    <div class="result-center">
+
+      <!-- Score ring -->
+      <div class="ring-wrap" id="ringWrap">
+        <svg width="90" height="90" viewBox="0 0 90 90">
+          <circle class="ring-bg" cx="45" cy="45" r="36"/>
+          <circle class="ring-fill" id="ringFill" cx="45" cy="45" r="36"
+            stroke="#00ff88"
+            stroke-dasharray="226.2"
+            stroke-dashoffset="226.2"
+            transform="rotate(-90 45 45)"/>
+        </svg>
+        <div class="ring-inner">
+          <div class="ring-score" id="ringScore" style="color:#00ff88">--</div>
+          <div class="ring-label">SCORE</div>
+        </div>
+      </div>
+
+      <!-- Verdict -->
+      <div class="verdict">
+        <div class="verdict-badge scanning" id="verdictBadge">
+          <span id="verdictIcon">◌</span>
+          <span id="verdictText">SCANNING</span>
+        </div>
+        <div class="verdict-title" id="verdictTitle">Analyzing site...</div>
+        <div class="verdict-sub"  id="verdictSub">Please wait</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Signal grid -->
+  <div class="signals" id="signalsGrid">
+    <div class="sig" id="sig-ssl">
+      <div class="sig-icon">🔒</div>
+      <div class="sig-name">SSL</div>
+      <div class="sig-val" id="sig-ssl-val">—</div>
+    </div>
+    <div class="sig" id="sig-domain">
+      <div class="sig-icon">🌐</div>
+      <div class="sig-name">DOMAIN</div>
+      <div class="sig-val" id="sig-domain-val">—</div>
+    </div>
+    <div class="sig" id="sig-keywords">
+      <div class="sig-icon">🔍</div>
+      <div class="sig-name">KEYWORDS</div>
+      <div class="sig-val" id="sig-keywords-val">—</div>
+    </div>
+    <div class="sig" id="sig-https">
+      <div class="sig-icon">🛡️</div>
+      <div class="sig-name">HTTPS</div>
+      <div class="sig-val" id="sig-https-val">—</div>
+    </div>
+    <div class="sig" id="sig-redirect">
+      <div class="sig-icon">↪️</div>
+      <div class="sig-name">REDIRECTS</div>
+      <div class="sig-val" id="sig-redirect-val">—</div>
+    </div>
+    <div class="sig" id="sig-risk">
+      <div class="sig-icon">⚠️</div>
+      <div class="sig-name">RISK</div>
+      <div class="sig-val" id="sig-risk-val">—</div>
+    </div>
+  </div>
+
+  <!-- Manual scan input -->
+  <div class="manual-scan">
+    <div class="input-row">
+      <input class="url-input" id="manualUrl" placeholder="Scan any URL manually..." type="text"/>
+      <button class="scan-btn" id="scanBtn">⬡ SCAN</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ HISTORY TAB ═══════════════ -->
+<div class="tab-content" id="tab-history">
+  <div class="history-header">
+    <span class="hist-title">SCAN HISTORY</span>
+    <button class="clear-btn" id="clearHistory">CLEAR ALL</button>
+  </div>
+  <div class="history-list" id="historyList">
+    <div class="empty-state">NO SCANS YET</div>
+  </div>
+</div>
+
+<!-- ═══════════════ SETTINGS TAB ═══════════════ -->
+<div class="tab-content" id="tab-settings">
+
+  <div class="settings-section">
+    <div class="setting-label">DETECTION</div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Auto-scan on page load</div>
+        <div class="setting-desc">Scan every site you visit automatically</div>
+      </div>
+      <div class="toggle on" id="toggle-autoscan"></div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Phishing warning banner</div>
+        <div class="setting-desc">Show red banner on dangerous pages</div>
+      </div>
+      <div class="toggle on" id="toggle-banner"></div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Desktop notifications</div>
+        <div class="setting-desc">Alert when phishing site detected</div>
+      </div>
+      <div class="toggle on" id="toggle-notif"></div>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div class="setting-label">BACKEND API</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">PhishGuard AI server URL</div>
+    <div class="api-row">
+      <input class="api-input" id="apiUrl" value="http://localhost:8000" placeholder="http://localhost:8000"/>
+      <button class="save-btn" id="saveApi">SAVE</button>
+    </div>
+    <div id="apiSaveMsg" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--green);margin-top:6px;display:none">✓ SAVED</div>
+  </div>
+
+  <div class="settings-section">
+    <div class="setting-label">SYSTEM</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8">
+      <div>Version: <span style="color:var(--text)">1.0.0</span></div>
+      <div>Model: <span style="color:var(--text)">Heuristic + DistilBERT</span></div>
+      <div>Backend: <span id="settingsApiUrl" style="color:var(--green)">http://localhost:8000</span></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <span>PhishGuard AI v1.0</span>
+  <span id="scanCount" style="color:rgba(0,255,136,0.5)">0 scans today</span>
+  <a href="http://localhost:8000/docs" target="_blank">API Docs ↗</a>
+</div>
+
+<script src="js/popup.js"></script>
+</body>
+</html>
